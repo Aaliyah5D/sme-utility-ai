@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  /* Brand palette */
+  --color-navy-50: #f1f4f9;
+  --color-navy-100: #e1e7f0;
+  --color-navy-200: #c5d0e0;
+  --color-navy-300: #9aacc6;
+  --color-navy-400: #6b82a5;
+  --color-navy-500: #4a6189;
+  --color-navy-600: #364a6e;
+  --color-navy-700: #253a5b;
+  --color-navy-800: #172a45; /* Midnight blue */
+  --color-navy-900: #101b2d; /* Deep navy */
+  --color-navy-950: #0a1220;
+
+  --color-brand-50: #effcf9;
+  --color-brand-100: #ddf7f1; /* Soft mint */
+  --color-brand-200: #b4ede3;
+  --color-brand-300: #7fdfd0;
+  --color-brand-400: #3fcbb8;
+  --color-brand-500: #12b8a6; /* Electric teal */
+  --color-brand-600: #0e9688;
+  --color-brand-700: #0f776d;
+  --color-brand-800: #115e58;
+  --color-brand-900: #124e49;
+
+  --color-canvas: #f8fafc; /* Warm white */
+  --color-alert: #f59e0b; /* Alert orange */
+  --color-critical: #ef4444; /* Critical red */
+
+  --shadow-card: 0 1px 2px rgb(16 27 45 / 0.04), 0 4px 16px -6px rgb(16 27 45 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(16 27 45 / 0.05), 0 12px 32px -12px rgb(16 27 45 / 0.18);
+
+  --animate-fade-up: fade-up 0.35s ease-out both;
+  --animate-pulse-ring: pulse-ring 2s ease-out infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgb(18 184 166 / 0.45); }
+    70% { box-shadow: 0 0 0 8px rgb(18 184 166 / 0); }
+    100% { box-shadow: 0 0 0 0 rgb(18 184 166 / 0); }
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-canvas text-navy-900 antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection { @apply bg-brand-200 text-navy-900; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  /* Let grid columns shrink so wide tables scroll inside their card instead of widening the page. */
+  .grid > * { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Markdown rendered from Guardian AI / reports */
+.prose-guardian { @apply text-sm leading-relaxed text-navy-800; }
+.prose-guardian > * + * { @apply mt-2.5; }
+.prose-guardian h1 { @apply text-lg font-bold text-navy-900; }
+.prose-guardian h2 { @apply mt-4 text-base font-semibold text-navy-900; }
+.prose-guardian h3 { @apply mt-3 text-sm font-semibold text-navy-900; }
+.prose-guardian ul { @apply list-disc space-y-1 pl-5; }
+.prose-guardian ol { @apply list-decimal space-y-1.5 pl-5; }
+.prose-guardian strong { @apply font-semibold text-navy-900; }
+.prose-guardian blockquote { @apply rounded-lg border-l-4 border-alert bg-amber-50 px-3 py-2 text-[13px] text-amber-900; }
+.prose-guardian hr { @apply my-3 border-navy-100; }
+.prose-guardian table { @apply w-full border-collapse text-xs; }
+.prose-guardian th, .prose-guardian td { @apply border border-navy-100 px-2 py-1 text-left; }
+.prose-guardian code { @apply rounded bg-navy-50 px-1 font-mono text-xs; }
+
+@media print {
+  .no-print { display: none !important; }
+}

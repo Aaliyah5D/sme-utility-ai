@@ -1,0 +1,89 @@
+import { ESTIMATE_DISCLAIMER, calculateImpact } from "../engine/impact";
+import { INCIDENT_STATUS_LABEL, INCIDENT_TYPE_LABEL, SEVERITY_LABEL } from "../labels";
+import type { Business, ImpactRecord, Incident } from "../types";
+import { formatDate, formatDateTime, formatZAR } from "../utils";
+
+export const PREPARED_BANNER =
+  "PREPARED COMPLAINT — NOT SUBMITTED. This document was prepared with SME Utility Guardian. It has not been sent to any municipality. Lodge it through your municipality's official channel and record the reference number you receive.";
+
+export type ReportIncident = Omit<Incident, "photoUrl" | "complaintReport"> & { hasPhoto?: boolean };
+export type ReportBusiness = Pick<Business, "name" | "category" | "address" | "city" | "province" | "ownerName" | "isDemo"> & { phone?: string; email?: string };
+
+/** Deterministic complaint report used when Grok is unavailable. */
+export function complaintTemplate(incident: ReportIncident, business: ReportBusiness, impacts: ImpactRecord[]): string {
+  const loss = impacts.reduce((s, r) => s + r.totalImpact, 0);
+  const owner = business.ownerName.replace(" (fictional)", "");
+  const lines = [
+    `# Service Delivery Complaint — ${INCIDENT_TYPE_LABEL[incident.type]}`,
+    "",
+    `> ${PREPARED_BANNER}`,
+    business.isDemo ? "\n> DEMO DATA: the business and all details in this report are fictional.\n" : "",
+    "## 1. Complainant",
+    `- **Business:** ${business.name} (${business.category})`,
+    `- **Address:** ${business.address}, ${business.city}, ${business.province}`,
+    `- **Contact person:** ${owner}`,
+    business.phone ? `- **Contact number:** ${business.phone}` : "",
+    business.email ? `- **Email:** ${business.email}` : "",
+    "",
+    "## 2. Incident details",
+    `- **Type:** ${INCIDENT_TYPE_LABEL[incident.type]}`,
+    `- **Location:** ${incident.location}`,
+    `- **Started:** ${formatDateTime(incident.occurredAt)}`,
+    incident.durationHours ? `- **Duration of disruption:** ${incident.durationHours} hours` : "",
+    `- **Severity (owner assessment):** ${SEVERITY_LABEL[incident.severity]}`,
+    `- **Municipal reference:** ${incident.municipalReference ? `${incident.municipalReference}${incident.referenceSource === "owner_supplied" ? " (supplied by complainant)" : ""}` : "None yet — to be issued on submission"}`,
+    incident.hasPhoto ? "- **Photographic evidence:** attached / available on request" : "",
+    "",
+    "## 3. Description",
+    incident.description,
+    "",
+    "## 4. Impact on the business",
+    incident.affectedActivities.length ? `Affected activities: ${incident.affectedActivities.join(", ")}.` : "Normal trading was disrupted.",
+    loss
+      ? `Estimated financial impact recorded by the business: **${formatZAR(loss)}** (${impacts.length} estimate${impacts.length > 1 ? "s" : ""}). ${ESTIMATE_DISCLAIMER}`
+      : "",
+    "",
+    "## 5. Request",
+    incident.type === "pothole" || incident.type === "damaged_infrastructure"
+      ? "Please inspect and repair the reported infrastructure as a matter of urgency, as it poses a risk to road users and is affecting access to the business."
+      : "Please investigate the cause of this disruption, restore the service, and advise on measures to prevent a recurrence.",
+    "Kindly provide a reference number for this complaint and an expected resolution date.",
+    "",
+    `Yours faithfully,  \n${owner}  \n${business.name}`,
+    "",
+    "---",
+    `_Prepared ${formatDate(new Date().toISOString())} · Status in SME Utility Guardian: ${INCIDENT_STATUS_LABEL[incident.status]}_`,
+  ];
+  return lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
+}
+
+export function impactReport(record: ImpactRecord, business: Pick<Business, "name" | "address" | "city" | "isDemo">, incident?: Pick<Incident, "title" | "occurredAt" | "type">): string {
+  const r = calculateImpact(record);
+  return [
+    `# Business Impact Report — ${business.name}`,
+    "",
+    business.isDemo ? "> DEMO DATA: fictional business.\n" : "",
+    `> ${ESTIMATE_DISCLAIMER}`,
+    "",
+    `- **Address:** ${business.address}, ${business.city}`,
+    incident ? `- **Incident:** ${incident.title} (${formatDateTime(incident.occurredAt)})` : "",
+    `- **Disruption type:** ${INCIDENT_TYPE_LABEL[record.disruptionType]}`,
+    `- **Duration:** ${record.durationHours} hours`,
+    `- **Estimated hourly revenue:** ${formatZAR(record.hourlyRevenue)}`,
+    `- **Calculated:** ${formatDateTime(record.createdAt)}`,
+    "",
+    "## Breakdown",
+    "| Component | Amount | Counted | Basis |",
+    "|---|---:|:---:|---|",
+    ...r.lines.map((l) => `| ${l.label} | ${formatZAR(l.amount)} | ${l.counted ? "Yes" : "No"} | ${l.explanation} |`),
+    `| **Total estimated impact** | **${formatZAR(r.totalImpact)}** | | |`,
+    "",
+    r.warnings.length ? `**Notes:** ${r.warnings.join(" ")}` : "",
+    record.notes ? `**Owner notes:** ${record.notes}` : "",
+    "",
+    "---",
+    "_Generated by SME Utility Guardian. Figures are owner-provided estimates and have not been independently verified._",
+  ]
+    .filter((l, i, a) => !(l === "" && a[i - 1] === ""))
+    .join("\n");
+}
