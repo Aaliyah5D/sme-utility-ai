@@ -60,7 +60,8 @@ export async function fallbackAgent(userText: string, state: AppState, history: 
 
   // ── Electricity purchase ───────────────────────────────
   const amountOnlyReply = /^\s*r?\s?\d[\d\s,.]*\s*(rand)?\s*$/i.test(userText) && lastAssistant.includes("how much electricity");
-  if (amountOnlyReply || has(t, "buy electricity", "buy more", "run out of electricity", "ran out of electricity", "out of electricity", "prepaid", "top up", "top-up", "recharge", /\btokens?\b/, /buy .*electric/)) {
+  const buyFollowUp = /\b(buy|purchase)\b/.test(t) && parseAmounts(userText).length > 0 && (lastAssistant.includes("how much electricity") || lastAssistant.includes("meter"));
+  if (amountOnlyReply || buyFollowUp || has(t, "buy electricity", "buy more", "run out of electricity", "ran out of electricity", "out of electricity", "prepaid", "top up", "top-up", "recharge", /\btokens?\b/, /buy .*electric/)) {
     await call("list_electricity");
     const meter = parseMeter(userText) ?? b.electricityMeter ?? state.meters[0]?.meterNumber;
     const amount = amountOnlyReply ? Number(userText.replace(/[^\d.]/g, "")) : parseAmounts(userText)[0];
@@ -127,21 +128,24 @@ export async function fallbackAgent(userText: string, state: AppState, history: 
     const incs = await call("list_incidents", { type: has(t, "water") ? "water_interruption" : "electricity_outage" });
     const list = (incs.result as { incidents: { id: string; title: string; occurredAt: string; durationHours: number; type: string; estimatedLoss: number | null }[] }).incidents
       .sort((x, y) => y.occurredAt.localeCompare(x.occurredAt));
-    const recent = list[0];
-    const hours = parseHours(userText) ?? recent?.durationHours ?? 0;
+    const recent = list[0] && daysSince(list[0].occurredAt) <= 3 ? list[0] : undefined;
     const amounts = parseAmounts(userText);
+    const hoursGiven = parseHours(userText);
     const stockMention = has(t, "fridge", "stock", "spoil", "damaged");
     const stock = stockMention ? amounts[0] ?? 0 : 0;
-    const incidentId = recent && daysSince(recent.occurredAt) <= 3 ? recent.id : undefined;
+    const existing = recent ? state.impacts.filter((r) => r.incidentId === recent.id) : [];
+    // Only link to the recent incident if it has no estimate yet — avoids double-counting.
+    const incidentId = recent && !existing.length ? recent.id : undefined;
+    const hours = hoursGiven ?? (incidentId ? recent!.durationHours : 0);
+    const stockOnly = !hours && stock > 0;
 
-    if (!hours) {
+    if (!hours && !stock && !existing.length) {
       return {
         reply: "I can estimate that for you. How many hours were you unable to trade normally? If you lost stock, tell me its value too, e.g. *\"6 hours, R1 500 stock\"*.",
         proposals, toolTrace: trace, suggestions: ["It lasted 6 hours and I lost R1500 of stock"],
       };
     }
-    const existing = incidentId ? state.impacts.filter((r) => r.incidentId === incidentId) : [];
-    if (existing.length && !amounts.length && !parseHours(userText)) {
+    if (existing.length && !amounts.length && !hoursGiven) {
       const r = existing[0];
       return {
         reply: `You've already saved an estimate for **${recent!.title}** (${formatDate(recent!.occurredAt)}):\n\n${bullet([
@@ -161,17 +165,17 @@ export async function fallbackAgent(userText: string, state: AppState, history: 
       notes: `Estimated via Guardian AI from: "${userText.slice(0, 200)}"`,
     });
     return {
-      reply: `${stockMention ? "Losing stock is painful — let's put a number on it so you can claim and plan. " : ""}Here's the estimate${incidentId ? ` for **${recent!.title}**` : ""}, using your recorded average of **${formatZAR(b.hourlyRevenue)}/hour**:\n\n${bullet([
-        `Revenue loss: ${hours} h × ${formatZAR(b.hourlyRevenue)} = **${formatZAR(r.revenueLoss)}**`,
+      reply: `${stockMention ? "Losing stock is painful — let's put a number on it so you can claim and plan. " : ""}${existing.length && stockMention ? `_Note: your estimate for **${recent!.title}** already includes ${formatZAR(existing[0].damagedStock)} of stock, so I've treated this as a separate loss and haven't linked it to that incident._\n\n` : ""}Here's the estimate${incidentId ? ` for **${recent!.title}**` : ""}${stockOnly ? "" : `, using your recorded average of **${formatZAR(b.hourlyRevenue)}/hour**`}:\n\n${bullet([
+        stockOnly ? "Revenue loss: **not included** — tell me how many trading hours you lost to add it" : `Revenue loss: ${hours} h × ${formatZAR(b.hourlyRevenue)} = **${formatZAR(r.revenueLoss)}**`,
         `Damaged stock: **${formatZAR(r.damagedStock)}**${stockMention && !stock ? " _(tell me the value to include it)_" : ""}`,
         `**Total estimated impact: ${formatZAR(r.totalImpact)}**`,
       ])}\n\n_${ESTIMATE_DISCLAIMER}_\n\nConfirm the card below to save this estimate${incidentId ? " against the incident" : ""}. For a detailed breakdown with extra expenses, use the **Business Impact** page.`,
-      proposals, toolTrace: trace, suggestions: ["Add R300 for ice and fuel", "Open the Business Impact calculator"],
+      proposals, toolTrace: trace, suggestions: stockOnly ? ["It lasted 4 hours and I lost R1200 of stock"] : ["Which of my utility bills are overdue?", "Show me all unresolved municipal complaints."],
     };
   }
 
   // ── Reminders / due dates ───────────────────────────────
-  if (has(t, "remind", "due", "deadline", "when is my", "when's my")) {
+  if (has(t, "remind", /\bdue\b/, "deadline", "when is my", "when's my") && !has(t, "overdue", "outstanding", "unpaid")) {
     const r = await call("get_upcoming_reminders", { days: 30 });
     const items = (r.result as { reminders: { utility: string; amount: number; dueDate: string; status: string; account: string }[] }).reminders;
     const focus = has(t, "electric") ? items.filter((x) => x.utility === "Electricity") : has(t, "water") ? items.filter((x) => x.utility === "Water") : items;
@@ -211,7 +215,7 @@ export async function fallbackAgent(userText: string, state: AppState, history: 
       affected_activities: reportType === "pothole" ? ["Deliveries & stock collection", "Customer access to premises"] : reportType === "electricity_outage" ? ["Refrigeration & cold stock", "Card / mobile payments", "Lighting & trading hours"] : ["Customer access to premises"],
     });
     return {
-      reply: `Let's get this documented properly. I've prepared an **${INCIDENT_TYPE_LABEL[reportType as Incident["type"]].toLowerCase()}** record at your business address.\n\n**To make the complaint strong:**\n${bullet([
+      reply: `Let's get this documented properly. I've prepared ${/^[aeiou]/i.test(INCIDENT_TYPE_LABEL[reportType as Incident["type"]]) ? "an" : "a"} **${INCIDENT_TYPE_LABEL[reportType as Incident["type"]].toLowerCase()}** record at your business address.\n\n**To make the complaint strong:**\n${bullet([
         "Add a **photo** (Incident Reporting page) — include something for scale.",
         "Note exactly where it is (e.g. in front of the delivery bay).",
         "Describe how it affects your business (deliveries, customer access, safety).",
@@ -253,6 +257,17 @@ export async function fallbackAgent(userText: string, state: AppState, history: 
         ? `Based on your records, here's what I'd focus on:\n\n${recs.slice(0, 5).map((x, i) => `${i + 1}. **${x.title}** _(${x.priority})_\n   ${x.detail}`).join("\n")}\n\nSee the **Recommendations** page for the data behind each one.`
         : "Your records look healthy — no urgent actions right now.",
       proposals, toolTrace: trace, suggestions: ["Which of my utility bills are overdue?", "Show all unresolved municipal complaints"],
+    };
+  }
+
+  // ── Electricity transaction history ───────────────────────
+  if (has(t, "transaction", "purchase history", "my purchases", "electricity history")) {
+    await call("list_electricity");
+    const txs = [...state.transactions].sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 6);
+    if (!txs.length) return { reply: "You have no electricity transactions recorded yet.", proposals, toolTrace: trace, suggestions: ["I have run out of electricity. Help me buy more."] };
+    return {
+      reply: `Your latest electricity transactions:\n\n${bullet(txs.map((x) => `${formatDate(x.createdAt)} — **${formatZAR(x.amount)}** for ${x.meterNumber} · ${x.status.replace("_", " ")}${x.mode === "simulation" ? " _(simulated)_" : ""}${x.providerReference ? ` · ref ${x.providerReference}` : ""}${x.failureReason ? ` · ${x.failureReason}` : ""}`))}\n\nSimulated transactions are demonstrations only — no money moved and no real tokens were issued. See the **Electricity** page for the full history.`,
+      proposals, toolTrace: trace, suggestions: ["Which of my utility bills are overdue?"],
     };
   }
 

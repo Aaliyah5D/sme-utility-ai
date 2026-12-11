@@ -58,10 +58,13 @@ export default function DashboardPage() {
   const months = useMemo(() => monthlySpend(state, 6), [state]);
   const recs = useMemo(() => buildRecommendations(state).slice(0, 3), [state]);
 
-  const outstandingByType = (["electricity", "water", "sanitation", "rates", "other"] as const)
+  // Max three slices (validated palette): the two largest utilities plus "Other".
+  const byType = (["electricity", "water", "sanitation", "rates", "other"] as const)
     .map((t) => ({ name: UTILITY_TYPE_LABEL[t], value: state.bills.filter((b) => b.utilityType === t).reduce((s, b) => s + b.amount, 0) }))
     .filter((d) => d.value > 0)
-    .slice(0, 3);
+    .sort((x, y) => y.value - x.value);
+  const outstandingByType =
+    byType.length <= 3 ? byType : [...byType.slice(0, 2), { name: `Other (${byType.slice(2).map((d) => d.name.toLowerCase()).join(", ")})`, value: byType.slice(2).reduce((s, d) => s + d.value, 0) }];
   const billed6m = months.reduce((s, m) => s + m.electricityBills + m.waterBills + m.otherBills, 0);
   const recentIncidents = [...state.incidents].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).slice(0, 4);
   const os = stats.operationalStatus;

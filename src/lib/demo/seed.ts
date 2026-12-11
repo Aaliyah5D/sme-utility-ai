@@ -157,6 +157,7 @@ export function buildDemoState(now = new Date()): AppState {
     tx("demo-tx-0014", 13, 250, "failed", "DEMO-METER-FAIL", "Simulated: meter not supported for vending"),
     tx("demo-tx-0015", 13, 900, "successful"),
     tx("demo-tx-0016", 4, 500, "cancelled"),
+    tx("demo-tx-0017", 3, 850, "successful"),
   ];
 
   const incidents: Incident[] = [
@@ -165,7 +166,7 @@ export function buildDemoState(now = new Date()): AppState {
       type: "electricity_outage",
       title: "Unplanned power outage — transformer fault",
       location: "Masakhane Street & surrounding block, Orlando East",
-      occurredAt: daysAgo(2, 10, 30),
+      occurredAt: daysAgo(1, 10, 30),
       description:
         "Power went off at about 10:30 and only returned at 20:00. Neighbours report the local transformer was sparking. Both fridges and the chest freezer were off for the whole day; the card machine died at 13:00 so only cash sales were possible.",
       severity: "high",
@@ -174,8 +175,8 @@ export function buildDemoState(now = new Date()): AppState {
       status: "submitted",
       municipalReference: "DEMO-CP-118734",
       referenceSource: "owner_supplied",
-      createdAt: daysAgo(2, 21, 0),
-      updatedAt: daysAgo(2, 21, 5),
+      createdAt: daysAgo(1, 21, 0),
+      updatedAt: daysAgo(1, 21, 5),
     },
     {
       id: "demo-inc-water-1",
@@ -286,7 +287,7 @@ export function buildDemoState(now = new Date()): AppState {
   };
 
   const impacts: ImpactRecord[] = [
-    impact("demo-imp-1", "demo-inc-outage-1", 2, {
+    impact("demo-imp-1", "demo-inc-outage-1", 1, {
       durationHours: 9.5, hourlyRevenue: 420, missedSales: 0, missedSalesOverlap: true,
       damagedStock: 2850, additionalExpenses: 480, otherLosses: 0,
       notes: "Dairy, polony and frozen chicken discarded. Bought 6 bags of ice and paid R300 to charge phones/card machine at neighbour's generator.",
@@ -316,9 +317,9 @@ export function buildDemoState(now = new Date()): AppState {
     id, incidentId, entityType, entityId, action, description, actor, createdAt: at,
   });
   const activity: ActivityLog[] = [
-    log("demo-act-1", "demo-inc-outage-1", "incident", "demo-inc-outage-1", "created", "Incident reported by owner", daysAgo(2, 21, 0)),
-    log("demo-act-2", "demo-inc-outage-1", "impact", "demo-imp-1", "impact_saved", "Estimated impact of R7 320,00 saved", daysAgo(2, 21, 30)),
-    log("demo-act-3", "demo-inc-outage-1", "incident", "demo-inc-outage-1", "status_changed", "Marked as submitted — owner lodged complaint by phone and supplied reference DEMO-CP-118734", daysAgo(2, 21, 5)),
+    log("demo-act-1", "demo-inc-outage-1", "incident", "demo-inc-outage-1", "created", "Incident reported by owner", daysAgo(1, 21, 0)),
+    log("demo-act-2", "demo-inc-outage-1", "impact", "demo-imp-1", "impact_saved", "Estimated impact of R7 320,00 saved", daysAgo(1, 21, 30)),
+    log("demo-act-3", "demo-inc-outage-1", "incident", "demo-inc-outage-1", "status_changed", "Marked as submitted — owner lodged complaint by phone and supplied reference DEMO-CP-118734", daysAgo(1, 21, 5)),
     log("demo-act-4", "demo-inc-water-1", "incident", "demo-inc-water-1", "created", "Incident reported by owner", daysAgo(6, 21, 0)),
     log("demo-act-5", "demo-inc-water-1", "incident", "demo-inc-water-1", "status_changed", "Marked as submitted — no reference number received", daysAgo(6, 21, 0)),
     log("demo-act-6", "demo-inc-pothole-1", "incident", "demo-inc-pothole-1", "created", "Incident reported with photo; complaint pending submission", daysAgo(12, 15, 0)),

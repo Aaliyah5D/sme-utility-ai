@@ -89,7 +89,7 @@ export function StackedBars({ data, series, height = 260 }: { data: Record<strin
           <XAxis dataKey="label" tickLine={false} axisLine={false} tick={axisTick} />
           <YAxis tickLine={false} axisLine={false} tick={axisTick} width={56} tickFormatter={(v: number) => (v >= 1000 ? `R${(v / 1000).toFixed(1)}k` : `R${v}`)} />
           <Tooltip content={<ChartTooltip />} cursor={{ fill: "#F1F4F9" }} />
-          {series.length > 1 && <Legend iconType="square" iconSize={9} wrapperStyle={{ fontSize: 11, color: "#4A6189", paddingTop: 6 }} />}
+          {series.length > 1 && <Legend iconType="square" iconSize={9} wrapperStyle={{ fontSize: 11, paddingTop: 6 }} formatter={(v: string) => <span style={{ color: "#364A6E" }}>{v}</span>} />}
           {series.map((s, i) => (
             <Bar
               key={s.key}

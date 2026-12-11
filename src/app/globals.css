@@ -58,6 +58,8 @@
   ::selection { @apply bg-brand-200 text-navy-900; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
   .tabular { font-variant-numeric: tabular-nums; }
+  /* Let grid columns shrink so wide tables scroll inside their card instead of widening the page. */
+  .grid > * { min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
